@@ -55,7 +55,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec zudo-composer build-site
           pnpm build:editor
-          for sheet in dist-hosted-editor/assets/*.css; do cmp "$sheet" "../$sheet"; done
+          for sheet in dist-site/assets/*.css dist-hosted-editor/assets/*.css; do cmp "$sheet" "../$sheet"; done
           diff -qr dist-site/uploaded-assets ../dist-site/uploaded-assets
       - run: pnpm test:browser
         env:
