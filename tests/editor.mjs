@@ -1,3 +1,4 @@
+import { waitForCapture } from "./capture.mjs";
 import { execFileSync } from "node:child_process";
 import { chromium, expect } from "@playwright/test";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
@@ -5,8 +6,7 @@ import { existsSync } from "node:fs";
 import { runtime, origin, temp, login } from "./runtime.mjs";
 
 const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-const output = "test-results/editor";
-await mkdir(output, { recursive: true });
+const directory = theme => "test-results/editor" + (theme === "dark" ? "/dark" : "");
 
 const browser = await chromium.launch({
   executablePath: existsSync("/usr/bin/chromium")
@@ -23,7 +23,14 @@ const open = async (page, path) => {
   await page.goto(origin + path, { waitUntil: "domcontentloaded" });
 };
 const capture = async (page, state) => {
-  const name = page.viewportSize().width + "-" + state;
+  const width = page.viewportSize().width;
+  const about = ["original-preview", "preview"].includes(state) || (width === 1440 && state === "preview-field");
+  const editor = !["permission-denied", "error"].includes(state);
+  const expected = about ? "/about" : width === 1440 && editor ? "/" : null;
+  const ready = await waitForCapture(page, expected);
+  if (editor) expect(ready.theme).toBe(ready.colorScheme);
+  const output = directory(ready.colorScheme);
+  const name = width + "-" + state;
   await page.screenshot({ path: output + "/" + name + ".png" });
   const measured = await page.evaluate(() => ({
     locale: navigator.language,
@@ -64,7 +71,7 @@ const capture = async (page, state) => {
   }));
   await writeFile(
     output + "/" + name + ".json",
-    JSON.stringify({revision, state, ...measured}, null, 2),
+    JSON.stringify({revision, state, capture: ready, ...measured}, null, 2),
   );
   expect(measured.overflow).toBe(0);
   console.log(
@@ -76,7 +83,9 @@ const capture = async (page, state) => {
     })),
   );
 };
-async function exercise(width, reference) {
+async function exercise(width, colorScheme, reference) {
+  const output = directory(colorScheme);
+  await mkdir(output, { recursive: true });
   const app = await runtime(await temp(), true, reference);
   let page;
   try {
@@ -86,7 +95,7 @@ async function exercise(width, reference) {
       const ctx = await browser.newContext({
         viewport: { width, height: width === 390 ? 844 : 900 },
         locale: width === 390 ? "ja" : "en",
-        colorScheme: "light",
+        colorScheme,
       });
       await ctx.addCookies([
         {
@@ -129,9 +138,6 @@ async function exercise(width, reference) {
     const frame = page.frameLocator(".cms-sheet__frame:not(.cms-sheet__frame--waiting)");
     const paragraph = frame.getByText(/^Each of us leads one part of a project/);
     await paragraph.waitFor();
-    await frame.locator(".zc-prose-md img").first().evaluate(img => img.decode());
-    await frame.locator("body").evaluate(() => document.fonts.ready);
-    await page.evaluate(() => document.fonts.ready);
     await capture(page, reference ? "original-preview" : "preview");
     if (reference) return;
     if (process.env.SAMPLE_REFERENCE_EDITOR) {
@@ -237,8 +243,10 @@ async function exercise(width, reference) {
 }
 try {
   for (const width of [390, 1440]) {
-    if (process.env.SAMPLE_REFERENCE_EDITOR) await exercise(width, process.env.SAMPLE_REFERENCE_EDITOR);
-    await exercise(width);
+    for (const theme of ["light", "dark"]) {
+      if (process.env.SAMPLE_REFERENCE_EDITOR) await exercise(width, theme, process.env.SAMPLE_REFERENCE_EDITOR);
+      await exercise(width, theme);
+    }
   }
 } finally {
   await browser.close();

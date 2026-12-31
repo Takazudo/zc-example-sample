@@ -1,3 +1,4 @@
+import { waitForCapture } from "./capture.mjs";
 import { execFileSync } from "node:child_process";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
@@ -10,8 +11,6 @@ import seed from "../seed-manifest.json" with { type: "json" };
 const reference = process.env.SAMPLE_REFERENCE_DIST || "dist-site";
 const baseline = "https://static.example.test";
 const articles = ["review-in-small-loops", "map-the-moving-parts", "start-with-the-question"].map(slug => "/journal/" + slug);
-const output = "test-results/browser";
-await mkdir(output, { recursive: true });
 const app = await runtime(await temp());
 const browser = await chromium.launch({
   executablePath: existsSync("/usr/bin/chromium")
@@ -21,9 +20,10 @@ const browser = await chromium.launch({
 const revision = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
 }).trim();
-const reports = [];
-try {
-  await app.setup();
+async function exercise(colorScheme) {
+  const output = "test-results/browser" + (colorScheme === "dark" ? "/dark" : "");
+  await mkdir(output, { recursive: true });
+  const reports = [];
   for (const [width, height] of [
     [390, 844],
     [1440, 900],
@@ -34,7 +34,7 @@ try {
     const context = await browser.newContext({
       viewport: { width, height },
       locale,
-      colorScheme: "light",
+      colorScheme,
       serviceWorkers: "block",
     });
     const page = await context.newPage();
@@ -152,7 +152,7 @@ try {
         }));
       }
       const match = JSON.stringify(pair[0]) === JSON.stringify(pair[1]) && captures[0].equals(captures[1]);
-      reports.push({ revision, reference, width, height, locale, path, match, pair });
+      reports.push({ revision, reference, colorScheme, width, height, locale, path, match, pair });
       console.log(
         width,
         path,
@@ -174,7 +174,7 @@ try {
       await context.close();
       continue;
     }
-    if (width === 390) {
+    if (width === 390 && colorScheme === "light") {
       await page.goto(origin + "/signin");
       await page.locator("input[name=email]").fill(email);
       await page.locator('form[action="/signin/code"] button').first().click();
@@ -226,7 +226,9 @@ try {
           assert.equal(await tile.locator("img").getAttribute("src"), version.url);
         }
       }
-      await page.evaluate(() => document.fonts.ready);
+      const homePreview = width === 1440 && ["/content", "/composer"].includes(path);
+      const capture = await waitForCapture(page, homePreview ? "/" : null);
+      if (["/content", "/assets", "/composer"].includes(path)) assert.equal(capture.theme, colorScheme);
       const measurements = await page.evaluate(() => ({
         language: navigator.language,
         overflow: document.documentElement.scrollWidth - innerWidth,
@@ -245,7 +247,7 @@ try {
       }));
       assert.equal(measurements.overflow, 0);
       await writeFile(output + "/" + width + "-admin-" + path.slice(1).replaceAll("/", "_") + ".json",
-        JSON.stringify({revision, path, width, height, locale, ...measurements}, null, 2));
+        JSON.stringify({revision, path, width, height, locale, colorScheme, capture, ...measurements}, null, 2));
       console.log(width, path, measurements.items.length, "controls and images");
       await page.screenshot({
         path:
@@ -265,6 +267,10 @@ try {
     await context.close();
   }
   assert.ok(reports.every((r) => r.match && r.pair[1].overflow === 0));
+}
+try {
+  await app.setup();
+  for (const theme of ["light", "dark"]) await exercise(theme);
 } finally {
   await browser.close();
   await app.close();
