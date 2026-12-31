@@ -11,7 +11,6 @@ import seed from "../seed-manifest.json" with { type: "json" };
 const reference = process.env.SAMPLE_REFERENCE_DIST || "dist-site";
 const baseline = "https://static.example.test";
 const articles = ["review-in-small-loops", "map-the-moving-parts", "start-with-the-question"].map(slug => "/journal/" + slug);
-const app = await runtime(await temp());
 const browser = await chromium.launch({
   executablePath: existsSync("/usr/bin/chromium")
     ? "/usr/bin/chromium"
@@ -20,7 +19,7 @@ const browser = await chromium.launch({
 const revision = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
 }).trim();
-async function exercise(colorScheme) {
+async function exercise(colorScheme, app, original) {
   const output = "test-results/browser" + (colorScheme === "dark" ? "/dark" : "");
   await mkdir(output, { recursive: true });
   const reports = [];
@@ -30,6 +29,7 @@ async function exercise(colorScheme) {
     [767, 900],
     [768, 900],
   ]) {
+    if (original && [767, 768].includes(width)) continue;
     const locale = width === 390 ? "ja" : "en";
     const context = await browser.newContext({
       viewport: { width, height },
@@ -77,7 +77,7 @@ async function exercise(colorScheme) {
         body: Buffer.from(await result.arrayBuffer()),
       });
     });
-    for (const path of seed.paths) {
+    for (const path of original ? [] : seed.paths) {
       const pair = [], captures = [];
       for (const host of [baseline, visitor]) {
         await page.goto(host + path);
@@ -165,10 +165,12 @@ async function exercise(colorScheme) {
         JSON.stringify(reports, null, 2),
       );
     }
-    await page.keyboard.press("Tab");
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("href")), "#main-content");
-    await page.keyboard.press("Enter");
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "main-content");
+    if (!original) {
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("href")), "#main-content");
+      await page.keyboard.press("Enter");
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "main-content");
+    }
     if ([767, 768].includes(width)) {
       assert.deepEqual(errors, []);
       await context.close();
@@ -246,18 +248,12 @@ async function exercise(colorScheme) {
           }),
       }));
       assert.equal(measurements.overflow, 0);
-      await writeFile(output + "/" + width + "-admin-" + path.slice(1).replaceAll("/", "_") + ".json",
+      const name = output + "/" + width + (original ? "-original-admin-" : "-admin-") +
+        path.slice(1).replaceAll("/", "_");
+      await writeFile(name + ".json",
         JSON.stringify({revision, path, width, height, locale, colorScheme, capture, ...measurements}, null, 2));
       console.log(width, path, measurements.items.length, "controls and images");
-      await page.screenshot({
-        path:
-          output +
-          "/" +
-          width +
-          "-admin-" +
-          path.slice(1).replaceAll("/", "_") +
-          ".png",
-      });
+      await page.screenshot({ path: name + ".png" });
       await page.keyboard.press("Tab");
       assert.ok(
         await page.evaluate(() => document.activeElement !== document.body),
@@ -266,12 +262,21 @@ async function exercise(colorScheme) {
     assert.deepEqual(errors, []);
     await context.close();
   }
+  if (!original) assert.equal(reports.length, 28);
   assert.ok(reports.every((r) => r.match && r.pair[1].overflow === 0));
 }
+async function run(editor) {
+  const app = await runtime(await temp(), true, editor);
+  try {
+    await app.setup();
+    for (const theme of ["light", "dark"]) await exercise(theme, app, Boolean(editor));
+  } finally {
+    await app.close();
+  }
+}
 try {
-  await app.setup();
-  for (const theme of ["light", "dark"]) await exercise(theme);
+  await run();
+  if (process.env.SAMPLE_REFERENCE_EDITOR) await run(process.env.SAMPLE_REFERENCE_EDITOR);
 } finally {
   await browser.close();
-  await app.close();
 }

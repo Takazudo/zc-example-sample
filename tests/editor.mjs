@@ -15,16 +15,30 @@ const browser = await chromium.launch({
 });
 const detail =
   "/content?provider=content-filesystem&model=journal-articles&entry=article-first-question";
+const headings = {
+  "empty-title": "",
+  "long-title": "A long title for the next article ".repeat(10),
+  saved: "A local draft for review",
+};
 const title = (page) =>
   page.getByRole("textbox", { name: "Heading", exact: true });
 const save = (page) =>
   page.getByRole("button", { name: "Save draft", exact: true });
+async function saveDraft(page, heading) {
+  await title(page).fill(heading);
+  await expect(save(page)).toBeEnabled();
+  await waitForCapture(page, page.viewportSize().width === 1440 ? "/" : null, heading);
+  await save(page).click();
+  await expect(page.locator(".cms-save-hint")).toHaveText("Draft saved", { timeout: 30000 });
+  await expect(save(page)).toBeDisabled();
+  await page.locator(".cms-toast").waitFor({ state: "hidden" });
+}
 const open = async (page, path) => {
   await page.goto(origin + path, { waitUntil: "domcontentloaded" });
 };
-const capture = async (page, state) => {
+const record = async (page, state, reference) => {
   const width = page.viewportSize().width;
-  const about = ["original-preview", "preview"].includes(state) || (width === 1440 && state === "preview-field");
+  const about = state === "preview" || (width === 1440 && state === "preview-field");
   const editor = !["permission-denied", "error"].includes(state);
   const expected = about ? "/about" : width === 1440 && editor ? "/" : null;
   // Form validation, Markdown controls and the save toast change the layout
@@ -37,10 +51,15 @@ const capture = async (page, state) => {
     await page.getByText(/^Moves from .* to A long title for the next article/).waitFor();
   if (state === "history")
     await page.locator(".cms-toast").waitFor({ state: "hidden" });
-  const ready = await waitForCapture(page, expected);
+  const heading = headings[state] ?? null;
+  const ready = await waitForCapture(page, expected, heading);
+  if (heading !== null) {
+    expect(ready.inputHeading).toBe(heading);
+    if (expected) expect(ready.previewHeading).toBe(heading || "〈Heading〉");
+  }
   if (editor) expect(ready.theme).toBe(ready.colorScheme);
   const output = directory(ready.colorScheme);
-  const name = width + "-" + state;
+  const name = width + (reference ? "-original-" : "-") + state;
   await page.screenshot({ path: output + "/" + name + ".png" });
   const measured = await page.evaluate(() => ({
     locale: navigator.language,
@@ -95,6 +114,7 @@ const capture = async (page, state) => {
 };
 async function exercise(width, colorScheme, reference) {
   const output = directory(colorScheme);
+  const capture = (page, state) => record(page, state, reference);
   await mkdir(output, { recursive: true });
   const app = await runtime(await temp(), true, reference);
   let page;
@@ -148,9 +168,8 @@ async function exercise(width, colorScheme, reference) {
     const frame = page.frameLocator(".cms-sheet__frame:not(.cms-sheet__frame--waiting)");
     const paragraph = frame.getByText(/^Each of us leads one part of a project/);
     await paragraph.waitFor();
-    await capture(page, reference ? "original-preview" : "preview");
-    if (reference) return;
-    if (process.env.SAMPLE_REFERENCE_EDITOR) {
+    await capture(page, "preview");
+    if (!reference && process.env.SAMPLE_REFERENCE_EDITOR) {
       const load = name => readFile(output + "/" + width + "-" + name);
       const original = JSON.parse(await load("original-preview.json"));
       const actual = JSON.parse(await load("preview.json"));
@@ -162,13 +181,16 @@ async function exercise(width, colorScheme, reference) {
     await capture(page, "preview-field");
     await open(page, detail);
     await title(page).waitFor();
-    await title(page).fill("");
+    await title(page).fill(headings["empty-title"]);
     await capture(page, "empty-title");
-    await title(page).fill("A long title for the next article ".repeat(10));
+    await title(page).fill(headings["long-title"]);
     await capture(page, "long-title");
-    await title(page).fill("A local draft for review");
-    await save(page).click();
-    await page.getByText("Draft saved", { exact: true }).first().waitFor();
+    if (!reference && process.env.SAMPLE_REFERENCE_EDITOR && width === 1440) {
+      const pair = await Promise.all(["original-long-title", "long-title"].map(state =>
+        readFile(output + "/" + width + "-" + state + ".png")));
+      expect(pair[0].equals(pair[1])).toBe(true);
+    }
+    await saveDraft(page, headings.saved);
     await capture(page, "saved");
     await page.getByRole("button", { name: "History", exact: true }).click();
     const history = page.getByRole("dialog", { name: "History" });
@@ -204,9 +226,7 @@ async function exercise(width, colorScheme, reference) {
     await title(page).fill("Unsaved in the first browser");
     const other = await make(cookie);
     await open(other, detail);
-    await title(other).fill("Saved in the second browser");
-    await save(other).click();
-    await other.getByText("Draft saved", { exact: true }).first().waitFor();
+    await saveDraft(other, "Saved in the second browser");
     await save(page).click();
     await page.getByRole("dialog", { name: "Changed in two places" }).waitFor();
     await capture(page, "conflict");
