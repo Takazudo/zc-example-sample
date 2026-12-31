@@ -27,6 +27,16 @@ const capture = async (page, state) => {
   const about = ["original-preview", "preview"].includes(state) || (width === 1440 && state === "preview-field");
   const editor = !["permission-denied", "error"].includes(state);
   const expected = about ? "/about" : width === 1440 && editor ? "/" : null;
+  // Form validation, Markdown controls and the save toast change the layout
+  // independently of the document preview.
+  if (["empty-title", "new"].includes(state))
+    await page.getByRole("textbox", { name: "Body", exact: true }).waitFor();
+  if (state === "empty-title")
+    await page.getByText(/^Moves from .* to .*Heading/).waitFor();
+  if (state === "long-title")
+    await page.getByText(/^Moves from .* to A long title for the next article/).waitFor();
+  if (state === "history")
+    await page.locator(".cms-toast").waitFor({ state: "hidden" });
   const ready = await waitForCapture(page, expected);
   if (editor) expect(ready.theme).toBe(ready.colorScheme);
   const output = directory(ready.colorScheme);
