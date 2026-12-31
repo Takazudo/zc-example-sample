@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { runtime, origin, base, temp, login } from "./runtime.mjs";
-import { describeSeed } from "../dist/initialize.mjs";
+import { initialize, describeSeed } from "../dist/initialize.mjs";
 import seed from "../seed-manifest.json" with { type: "json" };
 await mkdir("test-results", { recursive: true });
 const directory = await temp();
@@ -11,6 +11,9 @@ try {
   assert.equal((await app.admin("/ready")).status, 503);
   assert.deepEqual(await describeSeed(), seed);
   await assert.rejects(app.setup("wrong"));
+  await assert.rejects(initialize({ ...app.env, AUTHORING_DB: app.env.DB }, seed.sha256));
+  await assert.rejects(initialize(app.env, seed.sha256, () => new Uint8Array([0])));
+  assert.equal((await app.env.ASSETS.list()).objects.length, 0);
   assert.equal(await app.setup(), "created");
   assert.equal((await app.admin("/ready")).status, 204);
   assert.equal(await app.setup(), "existing");
@@ -34,6 +37,8 @@ try {
   console.log("7 pages ok");
   for (const path of [
     "/assets/x.js",
+    "/client.js",
+    "/runtime/render.wasm",
     "/styles/base.css",
     base + "/published-content",
     seed.pins[0].url,
@@ -185,6 +190,14 @@ try {
     ).status,
     403,
   );
+  const writer = await app.env.DB.prepare(
+    "SELECT user_id FROM team_project_members WHERE project_id=? AND role='member'",
+  ).bind("zc-example-sample").first();
+  assert.equal((await admin("/client.js", { headers: { cookie: member } })).status, 200);
+  assert.equal((await form("/projects/zc-example-sample/revoke", { user: writer.user_id })).status, 303);
+  // A writer with no remaining memberships loses the installation session.
+  assert.equal((await admin("/client.js", { headers: { cookie: member } })).status, 401);
+  assert.equal((await admin(base + "/published-content", { headers: { cookie: member } })).status, 401);
   const upload = await admin(base + "/providers/assets", {
     method: "POST",
     headers: {
@@ -201,6 +214,10 @@ try {
   const file = uploaded.versions[0].url;
   const image = "/uploaded-assets/asset-" + uploaded.id + "/sha256-" + uploaded.currentVersionId;
   assert.equal((await admin(file)).status, 200);
+  const redirect = await admin(image);
+  assert.equal(redirect.status, 307);
+  assert.equal(redirect.headers.get("location"), file);
+  assert.equal((await app.admin(image)).status, 401);
   assert.equal((await app.read(file)).status, 404);
   console.log("permissions, image pins and private upload ok");
   const revisionId = result.result.value.revisionId;
@@ -274,6 +291,7 @@ try {
     );
   };
   assert.equal((await app.read("/journal/temporary")).status, 404);
+  assert.ok(!(await (await app.read("/journal")).text()).includes("A temporary article"));
   await change();
   const temporary = await app.read("/journal/temporary");
   assert.equal(temporary.status, 200);

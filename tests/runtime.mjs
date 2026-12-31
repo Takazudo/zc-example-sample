@@ -9,9 +9,10 @@ export const origin = "https://cms.example.test",
   email = "founder@example.test";
 export const base = "/projects/zc-example-sample/api/authoring";
 const binding = (type, handler) => ({ type, handler });
-const files = (dir) =>
+const files = (root, editor) =>
   binding("fetcher", async (req) => {
     const path = new URL(req.url).pathname;
+    const dir = editor && (path === "/index.html" || path.startsWith("/assets/")) ? editor : root;
     const file = resolve(dir, "." + path);
     if (!file.startsWith(resolve(dir) + "/"))
       return new Response(null, { status: 404 });
@@ -32,7 +33,7 @@ const files = (dir) =>
       return new Response(null, { status: 404 });
     }
   });
-export async function runtime(directory, bootstrap = true) {
+export async function runtime(directory, bootstrap = true, editor) {
   const messages = [];
   const settings = {
     AUTH_ORIGIN: origin,
@@ -83,7 +84,7 @@ export async function runtime(directory, bootstrap = true) {
           ]),
         ),
         ASSETS: { type: "r2", name: "sample-assets" },
-        FILES: files("dist-hosted-editor"),
+        FILES: files("dist-hosted-editor", editor),
         MAIL: binding("fetcher", async (req) => {
           messages.push(await req.json());
           return new Response(null, { status: 204 });

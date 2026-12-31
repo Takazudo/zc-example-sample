@@ -61,7 +61,19 @@ function validateContentField({ value, field }) {
 }
 function authoring(env, request, actor) {
   let pins, capture;
-  const storage = async () => openExistingD1HostedStorage(env.CONTENT_DB);
+  const storage = async () => {
+    const db = await openExistingD1HostedStorage(env.CONTENT_DB);
+    // A healthy Content schema can still belong to a different installation.
+    return {
+      ...db,
+      async readHead() {
+        const head = await db.readHead();
+        if (!head.state.definition.startsWith(projectId + "-"))
+          throw Error("Unexpected Content store");
+        return head;
+      },
+    };
+  };
   async function authorize(req, action) {
     return withProjectMember(
       req,

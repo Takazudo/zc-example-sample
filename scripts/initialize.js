@@ -64,6 +64,8 @@ const refuse = () => {
   );
 };
 export async function initialize(env, approved, load) {
+  const stores = [env.DB, env.CONTENT_DB, env.AUTHORING_DB];
+  if (!env.ASSETS || stores.some(db => !db) || new Set(stores).size !== 3) refuse();
   const seed = await describeSeed();
   if (seed.sha256 !== approved) refuse();
   const db = await classifyD1Database(env.CONTENT_DB);

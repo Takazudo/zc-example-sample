@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { chromium, expect } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { runtime, origin, temp, login } from "./runtime.mjs";
 
+const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const output = "test-results/editor";
 await mkdir(output, { recursive: true });
 
@@ -24,10 +26,12 @@ const capture = async (page, state) => {
   const name = page.viewportSize().width + "-" + state;
   await page.screenshot({ path: output + "/" + name + ".png" });
   const measured = await page.evaluate(() => ({
+    locale: navigator.language,
+    path: location.pathname + location.search,
     viewport: [innerWidth, innerHeight],
     overflow: document.documentElement.scrollWidth - innerWidth,
     controls: [
-      ...document.querySelectorAll("h1,h2,input,button,[role=dialog],textarea"),
+      ...document.querySelectorAll("h1,h2,input,button,[role=dialog],textarea,[role=textbox]"),
     ]
       .filter((el) => el.getBoundingClientRect().width > 0)
       .map((el) => {
@@ -60,7 +64,7 @@ const capture = async (page, state) => {
   }));
   await writeFile(
     output + "/" + name + ".json",
-    JSON.stringify(measured, null, 2),
+    JSON.stringify({revision, state, ...measured}, null, 2),
   );
   expect(measured.overflow).toBe(0);
   console.log(
@@ -72,8 +76,8 @@ const capture = async (page, state) => {
     })),
   );
 };
-async function exercise(width) {
-  const app = await runtime(await temp());
+async function exercise(width, reference) {
+  const app = await runtime(await temp(), true, reference);
   let page;
   try {
     await app.setup();
@@ -126,7 +130,17 @@ async function exercise(width) {
     const paragraph = frame.getByText(/^Each of us leads one part of a project/);
     await paragraph.waitFor();
     await frame.locator(".zc-prose-md img").first().evaluate(img => img.decode());
-    await capture(page, "preview");
+    await frame.locator("body").evaluate(() => document.fonts.ready);
+    await page.evaluate(() => document.fonts.ready);
+    await capture(page, reference ? "original-preview" : "preview");
+    if (reference) return;
+    if (process.env.SAMPLE_REFERENCE_EDITOR) {
+      const load = name => readFile(output + "/" + width + "-" + name);
+      const original = JSON.parse(await load("original-preview.json"));
+      const actual = JSON.parse(await load("preview.json"));
+      expect(actual.controls).toEqual(original.controls);
+      expect((await load("original-preview.png")).equals(await load("preview.png"))).toBe(true);
+    }
     await paragraph.click();
     await expect(page.getByRole("textbox", { name: "Body", exact: true })).toBeFocused({ timeout: 10000 });
     await capture(page, "preview-field");
@@ -140,6 +154,11 @@ async function exercise(width) {
     await save(page).click();
     await page.getByText("Draft saved", { exact: true }).first().waitFor();
     await capture(page, "saved");
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    const history = page.getByRole("dialog", { name: "History" });
+    await expect(history.getByRole("listitem")).toHaveCount(2);
+    await capture(page, "history");
+    await history.getByRole("button", { name: "Close" }).click();
     if (width === 390)
       await page.getByRole("button", { name: "Open navigation" }).click();
     await page.getByRole("button", { name: /^Drafts/ }).click();
@@ -217,7 +236,10 @@ async function exercise(width) {
   }
 }
 try {
-  for (const width of [390, 1440]) await exercise(width);
+  for (const width of [390, 1440]) {
+    if (process.env.SAMPLE_REFERENCE_EDITOR) await exercise(width, process.env.SAMPLE_REFERENCE_EDITOR);
+    await exercise(width);
+  }
 } finally {
   await browser.close();
 }

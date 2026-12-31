@@ -165,6 +165,10 @@ try {
         JSON.stringify(reports, null, 2),
       );
     }
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("href")), "#main-content");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "main-content");
     if ([767, 768].includes(width)) {
       assert.deepEqual(errors, []);
       await context.close();
@@ -212,11 +216,37 @@ try {
           .first()
           .waitFor({ state: "attached", timeout: 30000 });
       }
-      console.log(
-        width,
-        path,
-        (await page.locator("body").innerText()).slice(0, 145),
-      );
+      if (path === "/assets") {
+        for (const version of seed.versions) {
+          const tile = page.locator(".cms-asset-tile").and(page.getByTitle(version.fileName, { exact: true }));
+          await tile.locator("img").evaluate(async img => {
+            img.loading = "eager";
+            await img.decode();
+          });
+          assert.equal(await tile.locator("img").getAttribute("src"), version.url);
+        }
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const measurements = await page.evaluate(() => ({
+        language: navigator.language,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        items: [...document.querySelectorAll("h1,h2,button,a,input,img")]
+          .filter(el => el.getBoundingClientRect().width)
+          .map(el => {
+            const s = getComputedStyle(el);
+            return {
+              tag: el.tagName,
+              label: el.getAttribute("title") || el.textContent.slice(0, 80),
+              bounds: el.getBoundingClientRect().toJSON(),
+              font: s.font, lineHeight: s.lineHeight, padding: s.padding,
+              margin: s.margin, color: s.color, outline: s.outline,
+            };
+          }),
+      }));
+      assert.equal(measurements.overflow, 0);
+      await writeFile(output + "/" + width + "-admin-" + path.slice(1).replaceAll("/", "_") + ".json",
+        JSON.stringify({revision, path, width, height, locale, ...measurements}, null, 2));
+      console.log(width, path, measurements.items.length, "controls and images");
       await page.screenshot({
         path:
           output +

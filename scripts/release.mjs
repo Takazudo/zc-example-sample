@@ -136,6 +136,12 @@ if (process.argv[2] === "hash") {
     )
       fail("Unexpected store schema");
   }
+  const baseline = (
+    await cloud("/d1/database/" + CONTENT_DB.id + "/query", {
+      sql: "SELECT count(*) AS n FROM hosted_head WHERE id=1 AND json_extract(state, '$.definition') GLOB 'zc-example-sample-*' AND active_publication_id IS NULL",
+    })
+  )[0].results;
+  if (baseline[0]?.n !== 1) fail("Unexpected or busy Content store");
   const workspace = (
     await cloud("/d1/database/" + AUTHORING_DB.id + "/query", {
       sql: "SELECT count(*) AS n FROM authoring_record WHERE domain='installation' AND id='zc-example-sample-hosted' AND json=json_quote('zc-example-sample')",
@@ -163,6 +169,7 @@ if (process.argv[2] === "hash") {
   };
   await get(cms + "/ready", 204);
   await get(cms + "/styles/base.css", 401);
+  await get(cms + "/client.js", 401);
   await get(
     cms + "/projects/zc-example-sample/api/authoring/published-content",
     401,
