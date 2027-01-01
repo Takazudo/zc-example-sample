@@ -1,0 +1,10 @@
+@import "@zudo-composer/ui/styles/composer.css";
+
+/* Limit utility discovery to the sample itself and the installed theme. */
+@source not "../workers";
+@source not "../scripts";
+@source not "../tests";
+@source not "../__tests__";
+@source not "../.github";
+@source not "../docs";
+@source not "../reference-host";
