@@ -1,0 +1,137 @@
+{
+  "site": "https://zc-example-sample.zudolab.dev",
+  "project": "8a86a640bcea3ae10368d2f35d4f5e229003e0795d751816db2b764c4186173f",
+  "catalog": "edeba0cb03e1bee07f62f5da5e667e4faf067a18709c68882355321a867914ab",
+  "versions": [
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-d69f531b-c600-45c5-a6bf-13d40a19b734",
+      "versionId": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be",
+      "checksum": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be",
+      "url": "/uploaded-assets/sha256-af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be.webp",
+      "label": "studio-workbench.webp",
+      "fileName": "studio-workbench.webp",
+      "byteLength": 41422,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be"
+    },
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-23e178e6-6e99-4985-ace6-66b31fc5a2f6",
+      "versionId": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3",
+      "checksum": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3",
+      "url": "/uploaded-assets/sha256-1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3.webp",
+      "label": "studio-wall.webp",
+      "fileName": "studio-wall.webp",
+      "byteLength": 39880,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3"
+    },
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-d48aec21-f1e3-4e35-b76a-0da3e5fa887e",
+      "versionId": "e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d",
+      "checksum": "e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d",
+      "url": "/uploaded-assets/sha256-e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d.webp",
+      "label": "studio-review.webp",
+      "fileName": "studio-review.webp",
+      "byteLength": 48260,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "e050310c87452cd6282a89b1bbe3bfad4d91a27b844edc3aa7914135e1a35a5d"
+    },
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-2a0d4438-ed77-4f52-8c3b-1a79e0a49af2",
+      "versionId": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d",
+      "checksum": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d",
+      "url": "/uploaded-assets/sha256-14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d.webp",
+      "label": "journal-question.webp",
+      "fileName": "journal-question.webp",
+      "byteLength": 25222,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d"
+    },
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-73126e8e-0797-47b4-b609-d260e231f234",
+      "versionId": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670",
+      "checksum": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670",
+      "url": "/uploaded-assets/sha256-645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670.webp",
+      "label": "journal-map.webp",
+      "fileName": "journal-map.webp",
+      "byteLength": 32940,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670"
+    }
+  ],
+  "pins": [
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-23e178e6-6e99-4985-ace6-66b31fc5a2f6",
+      "versionId": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3",
+      "checksum": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3",
+      "url": "/uploaded-assets/sha256-1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3.webp",
+      "label": "studio-wall.webp",
+      "fileName": "studio-wall.webp",
+      "byteLength": 39880,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "1989ec467fed4722154de8be04a07a41dc939f37eb4393fb86aa3380db0e57f3"
+    },
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-2a0d4438-ed77-4f52-8c3b-1a79e0a49af2",
+      "versionId": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d",
+      "checksum": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d",
+      "url": "/uploaded-assets/sha256-14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d.webp",
+      "label": "journal-question.webp",
+      "fileName": "journal-question.webp",
+      "byteLength": 25222,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "14cafb407b4dd0273646c3221d38497da6571588a3a2cbcecaec5a98cdea5f3d"
+    },
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-73126e8e-0797-47b4-b609-d260e231f234",
+      "versionId": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670",
+      "checksum": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670",
+      "url": "/uploaded-assets/sha256-645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670.webp",
+      "label": "journal-map.webp",
+      "fileName": "journal-map.webp",
+      "byteLength": 32940,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "645fca7ce0242a099e00718d9e0639e0a51242916c1a32f5a89963e770a8a670"
+    },
+    {
+      "providerId": "asset-files",
+      "assetId": "assets-d69f531b-c600-45c5-a6bf-13d40a19b734",
+      "versionId": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be",
+      "checksum": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be",
+      "url": "/uploaded-assets/sha256-af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be.webp",
+      "label": "studio-workbench.webp",
+      "fileName": "studio-workbench.webp",
+      "byteLength": 41422,
+      "mimeType": "image/webp",
+      "metadataRevision": 1,
+      "headVersionId": "af74def4ba9314c9c8c8e71dd8a46a68b3efe38d5a2ad50dd6f9fa336427a0be"
+    }
+  ],
+  "paths": [
+    "/",
+    "/about",
+    "/journal",
+    "/journal/map-the-moving-parts",
+    "/journal/review-in-small-loops",
+    "/journal/start-with-the-question",
+    "/services"
+  ],
+  "contentDigest": "e768d5bead4ca9ec5bb8bb357ed8216e944b5f4a35d2f6c14f716fc42aa22591",
+  "sha256": "2c642081aace41b4f3e6214f46b2a4484b93b25df688e265b5793b2cda06fd5c"
+}
