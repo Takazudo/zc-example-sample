@@ -236,7 +236,20 @@ async function exercise(width, colorScheme, reference, extraLocale) {
         return res.text();
       };
       expect(await visitor()).not.toContain(headings.saved);
-      await confirm.click();
+      if (width === 390) {
+        // A native showModal() escapes the drawer's inert ancestor. Check real
+        // pointer hit testing on the top layer before clicking the button.
+        const point = await confirm.evaluate(button => {
+          const rect = button.getBoundingClientRect();
+          const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+          if (!button.closest("dialog:modal") || !button.contains(document.elementFromPoint(x, y)))
+            throw Error("Publication button is not the topmost pointer target");
+          return { x, y };
+        });
+        await page.mouse.click(point.x, point.y);
+      } else {
+        await confirm.click();
+      }
       await expect(page.getByText(labels.published, { exact: true })).toBeVisible({ timeout: 15000 });
       expect(await visitor()).toContain(headings.saved);
     } else {
