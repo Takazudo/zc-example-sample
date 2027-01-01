@@ -1,4 +1,4 @@
-import { inspectLocale } from "./locale.mjs";
+import { draftList, inspectLocale, messages } from "./locale.mjs";
 import { waitForCapture } from "./capture.mjs";
 import { execFileSync } from "node:child_process";
 import { chromium, expect } from "@playwright/test";
@@ -23,21 +23,21 @@ const headings = {
 };
 const title = (page) =>
   page.getByRole("textbox", { name: "Heading", exact: true });
-const save = (page) =>
-  page.getByRole("button", { name: "Save draft", exact: true });
-async function saveDraft(page, heading) {
+const save = (page, labels) =>
+  page.getByRole("button", { name: labels.controls.save, exact: true });
+async function saveDraft(page, heading, labels) {
   await title(page).fill(heading);
-  await expect(save(page)).toBeEnabled();
+  await expect(save(page, labels)).toBeEnabled();
   await waitForCapture(page, page.viewportSize().width === 1440 ? "/" : null, heading);
-  await save(page).click();
-  await expect(page.locator(".cms-save-hint")).toHaveText("Draft saved", { timeout: 30000 });
-  await expect(save(page)).toBeDisabled();
+  await save(page, labels).click();
+  await expect(page.locator(".cms-save-hint")).toHaveText(labels.saved, { timeout: 30000 });
+  await expect(save(page, labels)).toBeDisabled();
   await page.locator(".cms-toast").waitFor({ state: "hidden" });
 }
 const open = async (page, path) => {
   await page.goto(origin + path, { waitUntil: "domcontentloaded" });
 };
-const record = async (page, state, reference) => {
+const record = async (page, state, reference, output) => {
   const width = page.viewportSize().width;
   const about = state === "preview" || (width === 1440 && state === "preview-field");
   const editor = !["permission-denied", "error"].includes(state);
@@ -59,7 +59,6 @@ const record = async (page, state, reference) => {
     if (expected) expect(ready.previewHeading).toBe(heading || "〈Heading〉");
   }
   if (editor) expect(ready.theme).toBe(ready.colorScheme);
-  const output = directory(ready.colorScheme);
   const name = width + (reference ? "-original-" : "-") + state;
   await page.screenshot({ path: output + "/" + name + ".png" });
   const measured = await page.evaluate(() => ({
@@ -113,16 +112,18 @@ const record = async (page, state, reference) => {
     })),
   );
 };
-async function exercise(width, colorScheme, reference) {
-  const output = directory(colorScheme);
-  const capture = (page, state) => record(page, state, reference);
+async function exercise(width, colorScheme, reference, extraLocale) {
+  const language = extraLocale ?? (width === 390 ? "ja" : "en");
+  const labels = messages[language];
+  const output = directory(colorScheme) + (extraLocale ? "/locale/" + language : "");
+  const capture = (page, state) => record(page, state, reference, output);
   await mkdir(output, { recursive: true });
   const app = await runtime(await temp(), true, reference);
   let page;
   try {
     await app.setup();
     const cookie = await login(app);
-    const make = async (cookie, locale = width === 390 ? "ja" : "en") => {
+    const make = async (cookie, locale = language) => {
       const ctx = await browser.newContext({
         viewport: { width, height: width === 390 ? 844 : 900 },
         locale,
@@ -163,7 +164,7 @@ async function exercise(width, colorScheme, reference) {
       });
       return p;
     };
-    if (!reference && colorScheme === "light") {
+    if (!reference && !extraLocale && colorScheme === "light") {
       for (const lang of ["ja", "en"])
         await inspectLocale(await make(cookie, lang), origin + detail, lang, revision);
     }
@@ -174,7 +175,7 @@ async function exercise(width, colorScheme, reference) {
     const paragraph = frame.getByText(/^Each of us leads one part of a project/);
     await paragraph.waitFor();
     await capture(page, "preview");
-    if (!reference && process.env.SAMPLE_REFERENCE_EDITOR) {
+    if (!reference && !extraLocale && process.env.SAMPLE_REFERENCE_EDITOR) {
       const load = name => readFile(output + "/" + width + "-" + name);
       const original = JSON.parse(await load("original-preview.json"));
       const actual = JSON.parse(await load("preview.json"));
@@ -190,22 +191,24 @@ async function exercise(width, colorScheme, reference) {
     await capture(page, "empty-title");
     await title(page).fill(headings["long-title"]);
     await capture(page, "long-title");
-    if (!reference && process.env.SAMPLE_REFERENCE_EDITOR && width === 1440) {
+    if (!reference && !extraLocale && process.env.SAMPLE_REFERENCE_EDITOR && width === 1440) {
       const pair = await Promise.all(["original-long-title", "long-title"].map(state =>
         readFile(output + "/" + width + "-" + state + ".png")));
       expect(pair[0].equals(pair[1])).toBe(true);
     }
-    await saveDraft(page, headings.saved);
+    await saveDraft(page, headings.saved, labels);
     await capture(page, "saved");
-    await page.getByRole("button", { name: "History", exact: true }).click();
-    const history = page.getByRole("dialog", { name: "History" });
+    await page.getByRole("button", { name: labels.controls.history, exact: true }).click();
+    const history = page.getByRole("dialog", { name: labels.controls.history });
     await expect(history.getByRole("listitem")).toHaveCount(2);
+    await expect(history.getByRole("button", { name: labels.compare })).toBeVisible();
+    await expect(history.getByRole("button", { name: labels.restore })).toBeEnabled();
     await capture(page, "history");
-    await history.getByRole("button", { name: "Close" }).click();
+    await history.getByRole("button", { name: labels.close, exact: true }).click();
     if (width === 390)
-      await page.getByRole("button", { name: "Open navigation" }).click();
-    await page.getByRole("button", { name: /^Drafts/ }).click();
-    const publish = page.getByRole("button", { name: "Publish…" });
+      await page.getByRole("button", { name: labels.open, exact: true }).click();
+    await draftList(page, labels).click();
+    const publish = page.getByRole("button", { name: labels.controls.publish, exact: true });
     if (width === 390) {
       // The native modal is above the narrow drawer's inert main region.
       await expect(publish).toBeVisible();
@@ -220,21 +223,42 @@ async function exercise(width, colorScheme, reference) {
       await capture(page, "drafts");
       await publish.click();
     }
-    const review = page.getByRole("dialog", { name: "Publish", exact: true });
-    await expect(
-      review.getByRole("button", { name: "Publish", exact: true }),
-    ).toBeEnabled({ timeout: 15000 });
+    const review = page.getByRole("dialog", { name: labels.confirm, exact: true });
+    const confirm = review.getByRole("button", { name: labels.confirm, exact: true });
+    await expect(confirm).toBeEnabled({ timeout: 15000 });
     await capture(page, "review");
-    await page.keyboard.press("Escape");
-    const collapse = page.getByRole("button", { name: "Collapse sidebar" });
+    // Keep the original paired cancellation path. The other language uses
+    // its own isolated workerd stores to apply the reviewed draft via the UI.
+    if (extraLocale) {
+      const visitor = async () => {
+        const res = await app.read("/journal/start-with-the-question");
+        expect(res.status).toBe(200);
+        return res.text();
+      };
+      expect(await visitor()).not.toContain(headings.saved);
+      await confirm.click();
+      await expect(page.getByText(labels.published, { exact: true })).toBeVisible({ timeout: 15000 });
+      expect(await visitor()).toContain(headings.saved);
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    const collapse = page.getByRole("button", { name: labels.collapse, exact: true });
     if (width === 390 && (await collapse.isVisible())) await collapse.click();
     await title(page).fill("Unsaved in the first browser");
     const other = await make(cookie);
     await open(other, detail);
-    await saveDraft(other, "Saved in the second browser");
-    await save(page).click();
-    await page.getByRole("dialog", { name: "Changed in two places" }).waitFor();
+    await saveDraft(other, "Saved in the second browser", labels);
+    await save(page, labels).click();
+    const conflict = page.getByRole("dialog", { name: labels.conflict, exact: true });
+    await expect(conflict).toBeVisible({ timeout: 15000 });
+    await expect(conflict.getByText(labels.mine, { exact: true })).toBeVisible();
+    await expect(conflict.getByText(labels.theirs, { exact: true })).toBeVisible();
+    await expect(conflict.getByRole("button", { name: labels.keep, exact: true })).toBeVisible();
+    await expect(save(conflict, labels)).toBeEnabled();
     await capture(page, "conflict");
+    console.log("Editor actions", width, colorScheme, language, labels.saved,
+      labels.controls.history, extraLocale ? labels.published : labels.confirm, labels.conflict);
+    if (extraLocale) return;
     await open(other, "/content?provider=content-filesystem&model=journal-articles");
     await other.getByRole("button", { name: /^Add entry/ }).click();
     await title(other).waitFor();
@@ -281,6 +305,7 @@ try {
     for (const theme of ["light", "dark"]) {
       if (process.env.SAMPLE_REFERENCE_EDITOR) await exercise(width, theme, process.env.SAMPLE_REFERENCE_EDITOR);
       await exercise(width, theme);
+      await exercise(width, theme, undefined, width === 390 ? "en" : "ja");
     }
   }
 } finally {

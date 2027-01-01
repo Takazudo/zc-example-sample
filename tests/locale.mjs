@@ -2,16 +2,31 @@ import { expect } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { waitForCapture } from "./capture.mjs";
 
-const messages = {
+export const messages = {
   ja: {
+    open: "ナビゲーションを開く", collapse: "サイドバーを閉じる", close: "閉じる",
+    saved: "下書き保存済み", confirm: "公開", published: "CMS に公開しました",
+    compare: /^第[0-9]+版と比較$/, restore: /^第[0-9]+版を復元$/,
+    conflict: "同じ項目が別の場所でも変更されました",
+    mine: "自分の入力内容", theirs: "別の場所で保存された内容", keep: "編集を続ける",
     opening: "プロジェクトを開いています…", failed: "エディターを開けませんでした", retry: "再試行",
     controls: { save: "下書きを保存", history: "履歴", drafts: "下書き", publish: "公開…" },
   },
   en: {
+    open: "Open navigation", collapse: "Collapse sidebar", close: "Close",
+    saved: "Draft saved", confirm: "Publish", published: "Published to the CMS",
+    compare: /^Compare version [0-9]+$/, restore: /^Restore version [0-9]+$/,
+    conflict: "Changed in two places",
+    mine: "Your text", theirs: "Saved elsewhere", keep: "Keep editing",
     opening: "Opening the project…", failed: "The editor could not be opened", retry: "Try again",
     controls: { save: "Save draft", history: "History", drafts: "Drafts", publish: "Publish…" },
   },
 };
+
+// In Japanese, both the draft list and the save action start with 下書き.
+export const draftList = (page, labels) => page.getByRole("button", {
+  name: new RegExp("^" + labels.controls.drafts + "(?: [0-9]+)?$"),
+});
 
 // Exercise the installed editor on its own route, with no team-console fallback.
 // One controlled chunk failure makes opening, failure and retry observable.
@@ -21,7 +36,10 @@ export async function inspectLocale(page, url, lang, revision) {
   await mkdir(output, { recursive: true });
   const base = output + "/" + width + "-" + lang;
   const expected = messages[lang];
-  const report = { revision, width, lang, expected, states: [] };
+  const { opening, failed, retry: retryLabel, controls } = expected;
+  const report = {
+    revision, width, lang, expected: { opening, failed, retry: retryLabel, controls }, states: [],
+  };
   const capture = async state => {
     const measured = await page.evaluate(() => ({
       locale: navigator.language,
@@ -61,8 +79,8 @@ export async function inspectLocale(page, url, lang, revision) {
   const save = await page.locator(".cms-save-bar button[type=submit]").innerText();
   const history = await page.locator(".cms-editor-options button").filter({ hasText: /^(History|履歴)$/ }).innerText();
   if (width === 390)
-    await page.getByRole("button", { name: /^(Open navigation|ナビゲーションを開く)$/ }).click();
-  const drafts = page.getByRole("button", { name: /^(Drafts|下書き)/ });
+    await page.getByRole("button", { name: expected.open, exact: true }).click();
+  const drafts = draftList(page, expected);
   const label = await drafts.locator("span").first().innerText();
   await drafts.click();
   const review = page.getByRole("button", { name: /^(Publish…|公開…)$/ });
@@ -73,10 +91,6 @@ export async function inspectLocale(page, url, lang, revision) {
   report.missing = Object.keys(expected.controls).filter(k => report.controls[k] !== expected.controls[k]);
   await writeFile(base + ".json", JSON.stringify(report, null, 2));
   console.log("Editor locale", width, lang, report.controls);
-  for (const [key, label] of Object.entries(report.controls))
-    expect([messages.en.controls[key], expected.controls[key]]).toContain(label);
-  if (lang === "en") expect(report.missing).toEqual([]);
-  if (report.missing.length)
-    console.warn("Japanese control coverage incomplete (Composer #1342)", width, report.missing);
+  expect(report.controls).toEqual(expected.controls);
   await page.context().close();
 }

@@ -209,7 +209,7 @@ async function exercise(colorScheme, app, original) {
         await page
           .getByText(
             path === "/content"
-              ? "Content types"
+              ? (locale === "ja" ? "コンテンツの種類" : "Content types")
               : path === "/assets"
                 ? "All assets"
                 : "Page composition",
