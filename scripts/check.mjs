@@ -5,29 +5,38 @@ const read = (p) => readFileSync(p, "utf8");
 const pkg = JSON.parse(read("package.json"));
 assert.equal(process.versions.node, pkg.engines.node);
 const git = "git+https://github.com/Takazudo/zudo-composer.git#";
-const tool = "c171ae96b60e0f379b7e7994b073509edd1a2c9a";
+const tool = "ad333037117c5352ceb56763edb7aa289834ffcb";
 const contract = "c0b452da075b66757c60bd0d721a47062d4354d0";
 assert.equal(pkg.devDependencies["zudo-composer"], git + tool);
 assert.equal(
   pkg.devDependencies["@zudo-composer/component-contract"],
   git + contract,
 );
-assert.equal(pkg.devDependencies["@takazudo/zfb"], "10.1.0");
+assert.equal(pkg.devDependencies["@takazudo/zfb"], "10.2.1");
 assert.equal(
   JSON.parse(read("node_modules/zudo-composer/package.json")).peerDependencies[
     "@takazudo/zfb"
   ],
-  "10.1.0",
+  "10.1.0 || 10.2.0 || 10.2.1",
 );
 assert.doesNotMatch(
   read("pnpm-lock.yaml") + read("package.json"),
   /\b(?:workspace|file|link):/,
 );
 assert.match(read("pnpm-workspace.yaml"), /^strictPeerDependencies: true$/m);
-assert.equal(pkg.devDependencies["@zudo-composer/ui"], git + "373f46d7968144dffa2fa0cc9213d77a7b8ee679");
+assert.equal(pkg.devDependencies["@zudo-composer/ui"], git + "18b3b42b8159bfb12c36492cc82bdd58e36fd978");
+for (const [kind, name] of [
+  ["contract", "@zudo-composer/component-contract"],
+  ["ui", "@zudo-composer/ui"],
+]) {
+  const handoff = JSON.parse(read(`node_modules/zudo-composer/${kind}-handoff.json`));
+  assert.equal(handoff.packageName, name);
+  assert.equal(pkg.devDependencies[name], handoff.rootGitSpec);
+}
+assert.ok(read(".github/workflows/production.yml").includes("ref: " + tool + "\n"));
 const ui = JSON.parse(read("node_modules/@zudo-composer/ui/package.json"));
-assert.equal(ui.peerDependencies["@takazudo/zfb"], "10.1.0");
-assert.equal(ui.dependencies["@takazudo/zfb-md-wasm"], "10.1.0");
+assert.equal(ui.peerDependencies["@takazudo/zfb"], "10.2.1");
+assert.equal(ui.dependencies["@takazudo/zfb-md-wasm"], "10.2.1");
 assert.match(read("pnpm-workspace.yaml"), /^autoInstallPeers: false$/m);
 const keys = [
   "DOTENV_PUBLIC_KEY_PRODUCTION",

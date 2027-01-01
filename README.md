@@ -2,7 +2,7 @@
 
 The public Worker serves https://zc-example-sample.zudolab.dev. The CMS at https://zc-example-sample-cms.zudolab.dev hosts the team console and Composer for project `zc-example-sample` and workspace `zc-example-sample-hosted`. These are production targets. Provisioning and live verification belong to the operator.
 
-The host owns structure in `site-project.ts`, metadata bindings, and the document renderer. The [original demo](https://github.com/Takazudo/zudo-composer/tree/c171ae96b60e0f379b7e7994b073509edd1a2c9a/packages/demo-sample) supplies the initial English copy, image catalog, WebPs and tests under the repository's [MIT license](LICENSE). Keep the five files and their descriptions in `images-src` together. Once initialized, Hosted Composer owns the values and history.
+The host owns structure in `site-project.ts`, metadata bindings, and the document renderer. The [original demo](https://github.com/Takazudo/zudo-composer/tree/ad333037117c5352ceb56763edb7aa289834ffcb/packages/demo-sample) supplies the initial English copy, image catalog, WebPs and tests under the repository's [MIT license](LICENSE). Keep the five files and their descriptions in `images-src` together. Once initialized, Hosted Composer owns the values and history.
 
 ## Verify locally
 

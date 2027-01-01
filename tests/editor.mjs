@@ -1,3 +1,4 @@
+import { inspectLocale } from "./locale.mjs";
 import { waitForCapture } from "./capture.mjs";
 import { execFileSync } from "node:child_process";
 import { chromium, expect } from "@playwright/test";
@@ -121,10 +122,10 @@ async function exercise(width, colorScheme, reference) {
   try {
     await app.setup();
     const cookie = await login(app);
-    const make = async (cookie) => {
+    const make = async (cookie, locale = width === 390 ? "ja" : "en") => {
       const ctx = await browser.newContext({
         viewport: { width, height: width === 390 ? 844 : 900 },
-        locale: width === 390 ? "ja" : "en",
+        locale,
         colorScheme,
       });
       await ctx.addCookies([
@@ -162,6 +163,10 @@ async function exercise(width, colorScheme, reference) {
       });
       return p;
     };
+    if (!reference && colorScheme === "light") {
+      for (const lang of ["ja", "en"])
+        await inspectLocale(await make(cookie, lang), origin + detail, lang, revision);
+    }
     page = await make(cookie);
     await open(page, "/sitemapper?provider=sitemap-filesystem&sitemap=sample-studio-sitemap&page=about-node");
     if (width === 390) await page.getByRole("button", { name: "Open preview" }).click();
